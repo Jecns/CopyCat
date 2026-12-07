@@ -1,0 +1,62 @@
+name: Windows Build
+
+"on":
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build Windows x64 installer
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Verify frontend action controller
+        run: |
+          node --check frontend/cat-actions.js
+          node tests/cat-actions-smoke.cjs
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Cargo
+        uses: swatinem/rust-cache@v2
+        with:
+          key: windows-x64
+
+      - name: Install NSIS
+        run: choco install nsis --no-progress -y
+
+      - name: Install Tauri CLI
+        run: cargo install tauri-cli --version "^2" --locked
+
+      - name: Build NSIS installer
+        run: cargo tauri build --target x86_64-pc-windows-msvc --bundles nsis --features custom-protocol
+
+      - name: Upload installer and application bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: CopyCat-Windows-x64
+          path: |
+            target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            target/x86_64-pc-windows-msvc/release/CopyCat.exe
+          if-no-files-found: error
+          compression-level: 6
+          retention-days: 14
