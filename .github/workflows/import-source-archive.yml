@@ -4,7 +4,10 @@ on:
   push:
     branches: [main]
     paths:
+      - "CopyCat-enhanced.zip"
+      - "copy-cat-main.zip"
       - "CopyCat-source.zip"
+      - ".trigger-import"
 
 permissions:
   contents: write
@@ -16,7 +19,7 @@ jobs:
       - name: Check out repository
         uses: actions/checkout@v4
 
-      - name: Extract source files safely
+      - name: Extract the best available source archive
         shell: bash
         run: |
           python - <<'PY'
@@ -25,39 +28,68 @@ jobs:
           import shutil
           import tempfile
 
-          archive = Path("CopyCat-source.zip")
-          if not archive.is_file():
-              raise SystemExit("CopyCat-source.zip was not found")
+          candidates = [
+              Path("CopyCat-enhanced.zip"),
+              Path("copy-cat-main.zip"),
+              Path("CopyCat-source.zip"),
+          ]
+          archive = next((p for p in candidates if p.is_file()), None)
+          if archive is None:
+              raise SystemExit("No supported CopyCat source archive was found")
 
           with ZipFile(archive) as zf, tempfile.TemporaryDirectory() as tmp:
               root = Path(tmp).resolve()
+              entries = [i for i in zf.infolist() if i.filename and not i.is_dir()]
+              if not entries:
+                  raise SystemExit("Archive contains no files")
+
               for info in zf.infolist():
                   name = info.filename
                   p = PurePosixPath(name)
                   if p.is_absolute() or ".." in p.parts or not p.parts:
                       raise SystemExit(f"Unsafe archive path: {name!r}")
-                  # Reject symbolic links rather than allowing archive-controlled links.
                   mode = (info.external_attr >> 16) & 0o170000
                   if mode == 0o120000:
                       raise SystemExit(f"Symbolic links are not accepted: {name!r}")
                   target = (root / Path(*p.parts)).resolve()
                   if root not in target.parents and target != root:
                       raise SystemExit(f"Archive path escapes extraction root: {name!r}")
-              zf.extractall(root)
 
+              zf.extractall(root)
               files = [p for p in root.rglob("*") if p.is_file()]
               if not files:
-                  raise SystemExit("Archive contains no source files")
-              for src in files:
-                  rel = src.relative_to(root)
+                  raise SystemExit("Archive contains no extracted source files")
+
+              # Strip one common wrapper directory (e.g. CopyCat/ or copy-cat-main/).
+              first_parts = {p.relative_to(root).parts[0] for p in files}
+              wrapper = None
+              if len(first_parts) == 1:
+                  candidate = root / next(iter(first_parts))
+                  if candidate.is_dir():
+                      wrapper = candidate
+
+              source_root = wrapper or root
+              imported = 0
+              for src in source_root.rglob("*"):
+                  if not src.is_file():
+                      continue
+                  rel = src.relative_to(source_root)
                   if ".git" in rel.parts:
                       raise SystemExit(f"Git metadata is not accepted: {rel}")
                   dst = Path.cwd() / rel
                   dst.parent.mkdir(parents=True, exist_ok=True)
                   shutil.copy2(src, dst)
-              print(f"Imported {len(files)} files from the archive")
+                  imported += 1
 
-          archive.unlink()
+              if imported == 0:
+                  raise SystemExit("No source files were imported")
+              print(f"Imported {imported} files from {archive.name}")
+
+          # Remove all uploaded archives and the one-time trigger marker.
+          for p in candidates:
+              if p.exists():
+                  p.unlink()
+          Path(".trigger-import").unlink(missing_ok=True)
           PY
 
       - name: Commit extracted source
@@ -70,5 +102,5 @@ jobs:
             echo "No source changes to commit."
             exit 0
           fi
-          git commit -m "Import complete CopyCat source"
+          git commit -m "Import complete CopyCat source files"
           git push
