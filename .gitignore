@@ -1,0 +1,10 @@
+# Rust / Tauri
+/target/
+# 本地构建产物（发布时另行打包）
+/dist/
+# 修复过程的源码备份
+/backup/
+# 本地调试日志
+*.log
+# 开发内部交接文档，不入公开仓库
+/HANDOVER.md

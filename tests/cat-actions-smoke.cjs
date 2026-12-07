@@ -1,0 +1,115 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const assert = require('node:assert/strict');
+
+const listeners = new Map();
+const window = {
+  __copyCatActionBridge: null,
+  addEventListener(name, callback) {
+    listeners.set(name, callback);
+  },
+  dispatchEvent(event) {
+    listeners.get(event.type)?.(event);
+  },
+};
+
+class CustomEvent {
+  constructor(type, init = {}) {
+    this.type = type;
+    this.detail = init.detail;
+  }
+}
+
+const drawCalls = [];
+const gradient = { addColorStop() {} };
+const context = new Proxy({}, {
+  get(target, key) {
+    if (key === 'createLinearGradient' || key === 'createRadialGradient') {
+      return () => gradient;
+    }
+    if (key === 'measureText') return () => ({ width: 20 });
+    if (key in target) return target[key];
+    return (...args) => drawCalls.push([String(key), ...args]);
+  },
+  set(target, key, value) {
+    target[key] = value;
+    return true;
+  },
+});
+
+const model = {
+  lastAction: Date.now(),
+  pose: {
+    active: false,
+    sleeping: false,
+    closed: 0,
+    trunk: { x: 0, y: 0 },
+    headLean: { x: 0, y: 0 },
+    gaze: { x: 0, y: 0 },
+    left: { x: 209, y: 322 },
+    right: { x: 250, y: 323 },
+    headYaw: 0,
+    headPitch: 0,
+    tail: 0,
+    breath: 0,
+    petting: 0,
+    earLeft: 0,
+    earRight: 0,
+  },
+  update() {
+    this.pose.active = false;
+    return this.pose;
+  },
+};
+
+const renderedActions = [];
+const renderer = {
+  ctx: context,
+  canvas: { width: 1128, height: 960 },
+  keyboard() {},
+  draw(pose, settings, now) {
+    renderedActions.push(pose.action ?? null);
+    this.keyboard(pose, settings, now, 2);
+  },
+};
+
+let requestedFrames = 0;
+window.__copyCatActionBridge = {
+  model,
+  renderer,
+  requestFrame() {
+    requestedFrames += 1;
+  },
+};
+
+const source = fs.readFileSync(
+  path.join(__dirname, '..', 'frontend', 'cat-actions.js'),
+  'utf8',
+);
+vm.runInNewContext(source, {
+  window,
+  CustomEvent,
+  Date,
+  Math,
+  console,
+  document: { querySelectorAll: () => [] },
+}, { filename: 'cat-actions.js' });
+
+const actions = ['drink', 'eat', 'roll', 'cuddle', 'nap', 'stretch', 'play'];
+for (const action of actions) {
+  window.dispatchEvent(new CustomEvent('copycat-action', { detail: action }));
+  const now = Date.now() + 300;
+  const pose = model.update(1 / 60, now);
+  renderer.draw(pose, { scale: 1 }, now);
+  assert.equal(pose.active, true, `${action} should keep the animation loop alive`);
+  assert.equal(renderedActions.at(-1), action, `${action} should reach the renderer`);
+  assert.equal(window.__copyCatActions.active.name, action);
+}
+
+window.__copyCatActions.stop();
+assert.equal(window.__copyCatActions.active, null, 'stop should clear the active action');
+assert.ok(requestedFrames >= actions.length + 1, 'each interaction should request a frame');
+assert.ok(drawCalls.length > 100, 'Canvas props and effects should be drawn');
+
+console.log(`Cat action smoke test passed (${actions.length} actions, ${drawCalls.length} Canvas calls).`);
