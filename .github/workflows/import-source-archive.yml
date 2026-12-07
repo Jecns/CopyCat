@@ -1,0 +1,74 @@
+name: Import CopyCat source archive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "CopyCat-source.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  import-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Extract source files safely
+        shell: bash
+        run: |
+          python - <<'PY'
+          from pathlib import Path, PurePosixPath
+          from zipfile import ZipFile
+          import shutil
+          import tempfile
+
+          archive = Path("CopyCat-source.zip")
+          if not archive.is_file():
+              raise SystemExit("CopyCat-source.zip was not found")
+
+          with ZipFile(archive) as zf, tempfile.TemporaryDirectory() as tmp:
+              root = Path(tmp).resolve()
+              for info in zf.infolist():
+                  name = info.filename
+                  p = PurePosixPath(name)
+                  if p.is_absolute() or ".." in p.parts or not p.parts:
+                      raise SystemExit(f"Unsafe archive path: {name!r}")
+                  # Reject symbolic links rather than allowing archive-controlled links.
+                  mode = (info.external_attr >> 16) & 0o170000
+                  if mode == 0o120000:
+                      raise SystemExit(f"Symbolic links are not accepted: {name!r}")
+                  target = (root / Path(*p.parts)).resolve()
+                  if root not in target.parents and target != root:
+                      raise SystemExit(f"Archive path escapes extraction root: {name!r}")
+              zf.extractall(root)
+
+              files = [p for p in root.rglob("*") if p.is_file()]
+              if not files:
+                  raise SystemExit("Archive contains no source files")
+              for src in files:
+                  rel = src.relative_to(root)
+                  if ".git" in rel.parts:
+                      raise SystemExit(f"Git metadata is not accepted: {rel}")
+                  dst = Path.cwd() / rel
+                  dst.parent.mkdir(parents=True, exist_ok=True)
+                  shutil.copy2(src, dst)
+              print(f"Imported {len(files)} files from the archive")
+
+          archive.unlink()
+          PY
+
+      - name: Commit extracted source
+        shell: bash
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No source changes to commit."
+            exit 0
+          fi
+          git commit -m "Import complete CopyCat source"
+          git push
