@@ -89,7 +89,7 @@ const renderer = {
 
 let requestedFrames = 0;
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'frontend', 'cat-actions-v6.js'),
+  path.join(__dirname, '..', 'frontend', 'cat-actions-v7.js'),
   'utf8',
 );
 vm.runInNewContext(source, {
@@ -125,6 +125,15 @@ for (const action of ['drink', 'eat']) {
 }
 for (const action of actions) {
   window.dispatchEvent(new CustomEvent('copycat-action', { detail: action }));
+  if (action === 'drink' || action === 'eat') {
+    const pointerEvent = { type: 'pointermove', cancelable: true, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+    window.dispatchEvent(pointerEvent);
+    assert.equal(pointerEvent.prevented, true, `${action} should suppress pointer movement during the action`);
+    assert.equal(pointerEvent.stopped, true, `${action} should prevent pointer handlers from reaching the cat`);
+    const keyEvent = { type: 'keydown', cancelable: true, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+    window.dispatchEvent(keyEvent);
+    assert.equal(keyEvent.stopped, true, `${action} should suppress keyboard input during the action`);
+  }
   const now = Date.now() + 300;
   const pose = model.update(1 / 60, now);
   assert.ok(pose, `${action} should produce a composed pose from model.pose`);
@@ -136,8 +145,8 @@ for (const action of actions) {
     assert.ok(alignment, `${action} should calculate a muzzle-to-bowl target`);
     assert.equal(alignment.action, action);
     assert.equal(alignment.bowlLowering, 5.5, `${action} bowl should sit slightly lower`);
-    assert.equal(alignment.bowlHeldBy, 'left-front-paw', `${action} should show one paw bracing the bowl`);
-    assert.ok(drawCalls.slice(drawStart).some(([name]) => name === 'bezierCurveTo'), `${action} should draw the supporting forearm`);
+    assert.equal(alignment.bowlHeldBy, 'human-hand', `${action} should show a human hand holding the bowl`);
+    assert.ok(drawCalls.slice(drawStart).some(([name]) => name === 'bezierCurveTo'), `${action} should draw a human forearm and hand`);
     assert.ok(Math.abs(alignment.targetSurfaceY - alignment.targetMuzzle.y) < 0.01,
       `${action} bowl surface should be placed at the intended contact point: ${JSON.stringify(alignment)}`);
     assert.ok(drawCalls.slice(drawStart).some(([name, x, y]) =>
@@ -155,6 +164,9 @@ const expiredPose = model.update(1 / 60, expiryNow);
 assert.ok(expiredPose, 'expired action update should still return the base pose');
 renderer.draw(expiredPose, { scale: 1 }, expiryNow);
 assert.equal(window.__copyCatActions.active, null, 'actions should expire automatically');
+const unlockedPointerEvent = { type: 'pointermove', cancelable: true, prevented: false, stopped: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() { this.stopped = true; } };
+window.dispatchEvent(unlockedPointerEvent);
+assert.equal(unlockedPointerEvent.stopped, false, 'user input should be restored after the action finishes');
 
 window.__copyCatActions.stop();
 assert.equal(window.__copyCatActions.active, null, 'stop should clear the active action');
