@@ -107,6 +107,12 @@ for (const action of actions) {
   assert.equal(window.__copyCatActions.active.name, action);
 }
 
+window.dispatchEvent(new CustomEvent('copycat-action', { detail: 'nap' }));
+const expiryNow = Date.now() + 11000;
+const expiredPose = model.update(1 / 60, expiryNow);
+renderer.draw(expiredPose, { scale: 1 }, expiryNow);
+assert.equal(window.__copyCatActions.active, null, 'actions should expire automatically');
+
 window.__copyCatActions.stop();
 assert.equal(window.__copyCatActions.active, null, 'stop should clear the active action');
 assert.ok(requestedFrames >= actions.length + 1, 'each interaction should request a frame');
