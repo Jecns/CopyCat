@@ -89,7 +89,7 @@ const renderer = {
 
 let requestedFrames = 0;
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'frontend', 'cat-actions-v5.js'),
+  path.join(__dirname, '..', 'frontend', 'cat-actions-v6.js'),
   'utf8',
 );
 vm.runInNewContext(source, {
@@ -135,6 +135,9 @@ for (const action of actions) {
     const alignment = window.__copyCatActionDiagnostics?.lastTargetAlignment;
     assert.ok(alignment, `${action} should calculate a muzzle-to-bowl target`);
     assert.equal(alignment.action, action);
+    assert.equal(alignment.bowlLowering, 5.5, `${action} bowl should sit slightly lower`);
+    assert.equal(alignment.bowlHeldBy, 'left-front-paw', `${action} should show one paw bracing the bowl`);
+    assert.ok(drawCalls.slice(drawStart).some(([name]) => name === 'bezierCurveTo'), `${action} should draw the supporting forearm`);
     assert.ok(Math.abs(alignment.targetSurfaceY - alignment.targetMuzzle.y) < 0.01,
       `${action} bowl surface should be placed at the intended contact point: ${JSON.stringify(alignment)}`);
     assert.ok(drawCalls.slice(drawStart).some(([name, x, y]) =>
