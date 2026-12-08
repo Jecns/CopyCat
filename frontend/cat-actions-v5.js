@@ -575,15 +575,28 @@ function installCatActions(bridge) {
     if (pose.action === "drink" || pose.action === "eat") {
       const muzzle = getMuzzleAnchor(pose);
       const kind = pose.action === "drink" ? "water" : "food";
-      // Position the water/food surface at the actual rendered muzzle.
+      // Fix the bowl at the pose's intended contact point. It must NOT follow
+      // the moving head, otherwise the cat can never visibly reach the food.
+      const targetPose = {
+        ...pose,
+        headLean: kind === "water" ? { x: 8, y: 51.5 } : { x: 6, y: 44.25 },
+        headYaw: kind === "water" ? 0.035 : 0.025,
+        headPitch: kind === "water" ? 0.1625 : 0.13,
+        gaze: { x: 0, y: 0 },
+        turn: 0,
+        breath: 0,
+        keyboardReady: 0,
+      };
+      const targetMuzzle = getMuzzleAnchor(targetPose);
       const surfaceOffset = kind === "water" ? 4 * 0.78 : 10 * 0.78;
-      const bowl = { x: muzzle.x, y: muzzle.y + surfaceOffset };
+      const bowl = { x: targetMuzzle.x, y: targetMuzzle.y + surfaceOffset };
       diagnostics.lastTargetAlignment = {
         action: pose.action,
         muzzle: { x: Number(muzzle.x.toFixed(2)), y: Number(muzzle.y.toFixed(2)) },
+        targetMuzzle: { x: Number(targetMuzzle.x.toFixed(2)), y: Number(targetMuzzle.y.toFixed(2)) },
         bowl: { x: Number(bowl.x.toFixed(2)), y: Number(bowl.y.toFixed(2)) },
         targetSurfaceY: Number((bowl.y - surfaceOffset).toFixed(2)),
-        verticalGap: Number((muzzle.y - (bowl.y - surfaceOffset)).toFixed(2)),
+        verticalGap: Number((muzzle.y - targetMuzzle.y).toFixed(2)),
       };
       if (window.__copyCatActionDiagnostics) {
         window.__copyCatActionDiagnostics.lastTargetAlignment = diagnostics.lastTargetAlignment;
