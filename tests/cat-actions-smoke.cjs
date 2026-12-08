@@ -4,6 +4,11 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const listeners = new Map();
+const documentListeners = new Map();
+const document = {
+  addEventListener(name, callback) { documentListeners.set(name, callback); },
+  dispatchEvent(event) { documentListeners.get(event.type)?.(event); },
+};
 const window = {
   __copyCatActionBridge: null,
   addEventListener(name, callback) {
@@ -94,10 +99,17 @@ vm.runInNewContext(source, {
   Date,
   Math,
   console,
-  document: { querySelectorAll: () => [] },
+  document,
 }, { filename: 'cat-actions.js' });
 
 const actions = ['drink', 'eat', 'roll', 'cuddle', 'nap', 'stretch', 'play'];
+
+// Verify real button clicks, including controls rendered dynamically after module startup.
+for (const action of ['drink', 'eat']) {
+  const button = { dataset: { catAction: action } };
+  document.dispatchEvent({ type: 'click', target: { closest: (selector) => selector === '[data-cat-action]' ? button : null } });
+  assert.equal(window.__copyCatActions.active.name, action, `${action} button click should start the action`);
+}
 for (const action of actions) {
   window.dispatchEvent(new CustomEvent('copycat-action', { detail: action }));
   const now = Date.now() + 300;
