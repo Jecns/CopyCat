@@ -72,29 +72,33 @@ function installCatActions(bridge) {
     if (!panel) {
       panel = document.createElement("div");
       panel.id = "copycat-action-diagnostics";
-      panel.style.cssText = "position:fixed;z-index:99999;left:8px;bottom:8px;max-width:calc(100vw - 16px);padding:8px 10px;border:1px solid #9aaa8b;border-radius:8px;background:rgba(255,250,235,.97);color:#354333;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;pointer-events:auto;box-shadow:0 2px 10px #0002";
-      const summary = document.createElement("pre");
-      summary.id = "copycat-action-diagnostics-summary";
-      summary.style.cssText = "margin:0 0 6px;font:inherit;white-space:pre-wrap";
-      const button = document.createElement("button");
-      button.type = "button";
-      button.textContent = "提交诊断日志到 GitHub";
-      button.style.cssText = "padding:5px 9px;border:1px solid #78916d;border-radius:6px;background:#e8efdf;color:#354333;cursor:pointer;font:inherit;pointer-events:auto";
-      button.addEventListener("click", submitDiagnosticReport);
-      panel.appendChild(summary);
-      panel.appendChild(button);
       document.body.appendChild(panel);
     }
-    const summary = document.getElementById("copycat-action-diagnostics-summary");
-    if (summary) {
-      const active = activeAction ? activeAction.name : "none";
-      summary.textContent = "CopyCat 动作诊断\\n扩展: " + diagnostics.status +
-        " | 点击: " + diagnostics.clicks +
-        " | 更新: " + diagnostics.updates +
-        " | 绘制: " + diagnostics.draws +
-        "\\n动作: " + active + " | 姿态: " + diagnostics.lastPose +
-        (diagnostics.lastError ? "\\n错误: " + diagnostics.lastError : "");
+    panel.style.cssText = "position:fixed;z-index:2147483647;left:8px;bottom:8px;max-width:calc(100vw - 16px);padding:8px 10px;border:2px solid #78916d;border-radius:8px;background:#fffbea;color:#253322;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;pointer-events:auto;box-shadow:0 2px 10px #0005";
+    let summary = document.getElementById("copycat-action-diagnostics-summary");
+    if (!summary) {
+      summary = document.createElement("pre");
+      summary.id = "copycat-action-diagnostics-summary";
+      summary.style.cssText = "display:block;margin:0 0 7px;padding:0;color:#253322;font:inherit;white-space:pre-wrap";
+      panel.appendChild(summary);
     }
+    let button = document.getElementById("copycat-action-diagnostics-submit");
+    if (!button) {
+      button = document.createElement("button");
+      button.id = "copycat-action-diagnostics-submit";
+      button.type = "button";
+      button.textContent = "提交诊断日志到 GitHub";
+      button.style.cssText = "display:block;position:relative;z-index:2147483647;visibility:visible;opacity:1;padding:7px 11px;border:1px solid #526b49;border-radius:6px;background:#dcebd2;color:#20351b;cursor:pointer;font:600 12px/1.4 sans-serif;pointer-events:auto";
+      button.addEventListener("click", submitDiagnosticReport);
+      panel.appendChild(button);
+    }
+    const active = activeAction ? activeAction.name : "none";
+    summary.textContent = "CopyCat 动作诊断\n扩展: " + diagnostics.status +
+      " | 点击: " + diagnostics.clicks +
+      " | 更新: " + diagnostics.updates +
+      " | 绘制: " + diagnostics.draws +
+      "\n动作: " + active + " | 姿态: " + diagnostics.lastPose +
+      (diagnostics.lastError ? "\n错误: " + diagnostics.lastError : "");
   }
   publishDiagnostics();
   const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
