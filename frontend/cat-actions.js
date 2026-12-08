@@ -246,84 +246,71 @@ if (bridge?.model && bridge?.renderer) {
     if (pose.action === "play") drawYarn(ctx, seconds);
   }
 
-  function withStageTransform(ctx, canvas, settings, draw) {
-    const ratio = canvas.width / 564;
-    ctx.save();
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.translate(230, 405);
-    ctx.scale((settings.scale ?? 1) * 0.84, (settings.scale ?? 1) * 0.84);
-    ctx.translate(-230, -405);
-    draw();
-    ctx.restore();
-  }
-
+  // Draw every add-on in the renderer's existing scene transform.
+  // This keeps props and effects aligned with the original cat at every scale/DPR.
   const drawKeyboard = renderer.keyboard.bind(renderer);
   renderer.keyboard = (pose, settings, now, dpr) => {
     drawKeyboard(pose, settings, now, dpr);
-    if (pose.action === "drink" || pose.action === "eat" || pose.action === "play") {
-      drawProps(renderer.ctx, pose, now, settings.scale);
-    }
-  };
+    if (!pose.action) return;
 
-  const drawFrame = renderer.draw.bind(renderer);
-  renderer.draw = (sourcePose, settings, now, handover) => {
-    const pose = makeActionPose(sourcePose, now);
-    drawFrame(pose, settings, now, handover);
-    if (!activeAction || handover) return;
-
-    const definition = actionCatalog[activeAction.name];
     const seconds = pose.actionElapsed ?? 0;
-    withStageTransform(renderer.ctx, renderer.canvas, settings, () => {
-      const ctx = renderer.ctx;
-      // A quiet, warm status tag: it never covers the cat's face or the keyboard.
-      const tagX = 357;
-      const tagY = 76;
-      ctx.save();
-      ctx.shadowColor = "rgba(63, 78, 60, .14)";
-      ctx.shadowBlur = 12;
-      ctx.shadowOffsetY = 3;
-      ctx.beginPath();
-      ctx.roundRect(tagX - 3, tagY - 16, 112, 29, 14);
-      ctx.fillStyle = "rgba(255, 250, 235, .9)";
-      ctx.fill();
-      ctx.shadowColor = "transparent";
-      ctx.strokeStyle = "rgba(161, 177, 142, .62)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = "#78916d";
-      ctx.font = "600 11px -apple-system, BlinkMacSystemFont, sans-serif";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText(definition.status, tagX + 53, tagY - 1);
-      ctx.restore();
+    if (pose.action === "drink") drawBowl(renderer.ctx, 286, 235, "water", seconds);
+    if (pose.action === "eat") drawBowl(renderer.ctx, 286, 235, "food", seconds);
+    if (pose.action === "play") drawYarn(renderer.ctx, seconds);
 
-      if (activeAction.name === "cuddle") {
-        const rise = (seconds * 18) % 22;
-        drawHeart(ctx, 291 + Math.sin(seconds * 2) * 5, 80 - rise, 8, 0.82);
-        drawHeart(ctx, 316 + Math.sin(seconds * 1.7 + 1) * 4, 105 - rise * 0.7, 5.5, 0.7);
-      } else if (activeAction.name === "roll") {
-        for (let i = 0; i < 4; i += 1) {
-          const angle = seconds * 5 + i * Math.PI / 2;
-          const x = 231 + Math.cos(angle) * 87;
-          const y = 242 + Math.sin(angle) * 95;
-          drawSparkle(ctx, x, y, 4 + pulse(seconds + i) * 2, 0.8);
-        }
-      } else if (activeAction.name === "stretch") {
-        for (let i = 0; i < 5; i += 1) {
-          const x = 184 + i * 23;
-          ctx.strokeStyle = `rgba(225, 177, 108, ${0.38 + pulse(seconds + i) * 0.32})`;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.moveTo(x, 64 + Math.sin(seconds * 2 + i) * 3);
-          ctx.lineTo(x + (i - 2) * 2, 54 + Math.sin(seconds * 2 + i) * 3);
-          ctx.stroke();
-        }
-      } else if (activeAction.name === "nap") {
-        drawMoon(ctx, 308, 69, 10);
-      } else if (activeAction.name === "play") {
-        drawSparkle(ctx, 350, 245 + Math.sin(seconds * 4) * 4, 4, 0.8);
+    const definition = actionCatalog[pose.action];
+    if (!definition) return;
+    const ctx = renderer.ctx;
+    ctx.save();
+
+    // The renderer has already applied its own DPR, anchor and scale transforms.
+    // Keep the label/effects in the same 564x480 scene coordinate system as the cat.
+    const tagX = 357;
+    const tagY = 76;
+    ctx.shadowColor = "rgba(63, 78, 60, .14)";
+    ctx.shadowBlur = 12;
+    ctx.shadowOffsetY = 3;
+    ctx.beginPath();
+    ctx.roundRect(tagX - 3, tagY - 16, 112, 29, 14);
+    ctx.fillStyle = "rgba(255, 250, 235, .9)";
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+    ctx.strokeStyle = "rgba(161, 177, 142, .62)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.fillStyle = "#78916d";
+    ctx.font = "600 11px -apple-system, BlinkMacSystemFont, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(definition.status, tagX + 53, tagY - 1);
+
+    if (pose.action === "cuddle") {
+      const rise = (seconds * 18) % 22;
+      drawHeart(ctx, 291 + Math.sin(seconds * 2) * 5, 80 - rise, 8, 0.82);
+      drawHeart(ctx, 316 + Math.sin(seconds * 1.7 + 1) * 4, 105 - rise * 0.7, 5.5, 0.7);
+    } else if (pose.action === "roll") {
+      for (let i = 0; i < 4; i += 1) {
+        const angle = seconds * 5 + i * Math.PI / 2;
+        const x = 231 + Math.cos(angle) * 87;
+        const y = 242 + Math.sin(angle) * 95;
+        drawSparkle(ctx, x, y, 4 + pulse(seconds + i) * 2, 0.8);
       }
-    });
+    } else if (pose.action === "stretch") {
+      for (let i = 0; i < 5; i += 1) {
+        const x = 184 + i * 23;
+        ctx.strokeStyle = `rgba(225, 177, 108, ${0.38 + pulse(seconds + i) * 0.32})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(x, 64 + Math.sin(seconds * 2 + i) * 3);
+        ctx.lineTo(x + (i - 2) * 2, 54 + Math.sin(seconds * 2 + i) * 3);
+        ctx.stroke();
+      }
+    } else if (pose.action === "nap") {
+      drawMoon(ctx, 308, 69, 10);
+    } else if (pose.action === "play") {
+      drawSparkle(ctx, 350, 245 + Math.sin(seconds * 4) * 4, 4, 0.8);
+    }
+    ctx.restore();
   };
 
   function drawHeart(ctx, x, y, size, alpha) {
