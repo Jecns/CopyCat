@@ -80,16 +80,16 @@ if (bridge?.model && bridge?.renderer) {
 
     switch (activeAction.name) {
       case "drink":
-        pose.headLean.x += 43 * strength;
-        pose.headLean.y += 60 * strength;
+        pose.headLean.x += 60 * strength;
+        pose.headLean.y += 82 * strength;
         pose.headYaw += 0.11 * strength;
         pose.headPitch += 0.18 * strength;
         pose.trunk.y += 4 * strength;
         pose.closed = Math.max(pose.closed, pulse(seconds, 4.8) > 0.94 ? 0.45 : 0);
         break;
       case "eat":
-        pose.headLean.x += 38 * strength;
-        pose.headLean.y += 53 * strength + Math.sin(seconds * 8) * 2.2 * strength;
+        pose.headLean.x += 56 * strength;
+        pose.headLean.y += 78 * strength + Math.sin(seconds * 8) * 1.8 * strength;
         pose.headPitch += 0.2 * strength;
         pose.trunk.y += 5 * strength;
         pose.tail += Math.sin(seconds * 5) * 2.5 * strength;
@@ -146,6 +146,7 @@ if (bridge?.model && bridge?.renderer) {
   function drawBowl(ctx, x, y, kind, time) {
     ctx.save();
     ctx.translate(x, y);
+    ctx.scale(0.78, 0.78);
     ctx.globalAlpha = 0.98;
     ctx.fillStyle = "rgba(55, 44, 36, .13)";
     ctx.beginPath();
@@ -200,10 +201,11 @@ if (bridge?.model && bridge?.renderer) {
         ctx.fillStyle = ["#bb8452", "#e0aa69", "#a96d43"][index % 3];
         ctx.fill();
       });
-      ctx.fillStyle = "#fff2d8";
-      ctx.font = "10px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText("🐟", 0, -18);
+      // Keep the food visually inside the bowl; avoid a platform-dependent emoji glyph.
+      ctx.fillStyle = "#f5d6a4";
+      ctx.beginPath();
+      ctx.ellipse(0, -15, 5, 2.2, -0.1, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }
@@ -247,8 +249,10 @@ if (bridge?.model && bridge?.renderer) {
     if (!pose.action) return;
 
     const seconds = pose.actionElapsed ?? 0;
-    if (pose.action === "drink") drawBowl(renderer.ctx, 286, 235, "water", seconds);
-    if (pose.action === "eat") drawBowl(renderer.ctx, 286, 235, "food", seconds);
+    // Keep the prop low and slightly to the cat's right, clear of its torso.
+    // Only one bowl is rendered for the active feeding action.
+    if (pose.action === "drink") drawBowl(renderer.ctx, 320, 292, "water", seconds);
+    if (pose.action === "eat") drawBowl(renderer.ctx, 320, 292, "food", seconds);
     if (pose.action === "play") drawYarn(renderer.ctx, seconds);
 
     const definition = actionCatalog[pose.action];
