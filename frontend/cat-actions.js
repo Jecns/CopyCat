@@ -4,9 +4,8 @@
  * The original cat is still rendered by the existing Canvas engine. This module
  * only drives its pose and adds small, hand-drawn props/effects around it.
  */
-const bridge = window.__copyCatActionBridge;
-
-if (bridge?.model && bridge?.renderer) {
+function installCatActions(bridge) {
+  if (bridge?.model && bridge?.renderer) {
   const { model, renderer } = bridge;
   const actionCatalog = {
     drink: { label: "喝水", status: "正在喝水", duration: 7600 },
@@ -432,4 +431,25 @@ if (bridge?.model && bridge?.renderer) {
       return activeAction ? { ...activeAction } : null;
     },
   };
+  window.__copyCatActionStatus = "ready";
+  return true;
+  }
+  return false;
 }
+
+// The app bundle and this extension are separate module scripts. Do not assume
+// the renderer bridge exists when this module first evaluates: wait for the
+// app to finish constructing its model and renderer, then install exactly once.
+window.__copyCatActionStatus = "waiting-for-renderer";
+let bridgeWaitAttempts = 0;
+function waitForCatActionBridge() {
+  if (installCatActions(window.__copyCatActionBridge)) return;
+  bridgeWaitAttempts += 1;
+  if (bridgeWaitAttempts >= 400) {
+    window.__copyCatActionStatus = "renderer-bridge-timeout";
+    console.error("[CopyCat] Action extension could not find the renderer bridge.");
+    return;
+  }
+  window.setTimeout(waitForCatActionBridge, 25);
+}
+waitForCatActionBridge();
