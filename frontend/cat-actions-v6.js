@@ -625,7 +625,7 @@ function installCatActions(bridge) {
       };
       const targetMuzzle = getMuzzleAnchor(targetPose);
       const surfaceOffset = kind === "water" ? 4 * 0.78 : 10 * 0.78;
-      const bowl = { x: targetMuzzle.x, y: targetMuzzle.y + surfaceOffset + 5.5 };
+      const bowl = { x: targetMuzzle.x, y: targetMuzzle.y + surfaceOffset };
       diagnostics.lastTargetAlignment = {
         action: pose.action,
         muzzle: { x: Number(muzzle.x.toFixed(2)), y: Number(muzzle.y.toFixed(2)) },
