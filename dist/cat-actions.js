@@ -79,21 +79,41 @@ if (bridge?.model && bridge?.renderer) {
     };
 
     switch (activeAction.name) {
-      case "drink":
-        pose.headLean.x += 60 * strength;
-        pose.headLean.y += 82 * strength;
-        pose.headYaw += 0.11 * strength;
-        pose.headPitch += 0.18 * strength;
-        pose.trunk.y += 4 * strength;
-        pose.closed = Math.max(pose.closed, pulse(seconds, 4.8) > 0.94 ? 0.45 : 0);
+      case "drink": {
+        // A connected crouch: shoulders and head travel together so the neck
+        // never appears detached from the torso.
+        const crouch = strength * (0.88 + 0.12 * Math.sin(seconds * 2.2));
+        pose.trunk.x += 5 * crouch;
+        pose.trunk.y += 10 * crouch;
+        pose.headLean.x += 17 * crouch;
+        pose.headLean.y += 23 * crouch;
+        pose.headYaw += 0.045 * crouch;
+        pose.headPitch += 0.085 * crouch;
+        pose.left.x += 3 * crouch;
+        pose.right.x -= 3 * crouch;
+        pose.left.y += 4 * crouch;
+        pose.right.y += 4 * crouch;
+        pose.closed = Math.max(pose.closed, pulse(seconds, 4.8) > 0.94 ? 0.35 : 0);
         break;
-      case "eat":
-        pose.headLean.x += 56 * strength;
-        pose.headLean.y += 78 * strength + Math.sin(seconds * 8) * 1.8 * strength;
-        pose.headPitch += 0.2 * strength;
-        pose.trunk.y += 5 * strength;
-        pose.tail += Math.sin(seconds * 5) * 2.5 * strength;
+      }
+      case "eat": {
+        // Keep the neck anchored to the moving shoulders; add only a small
+        // rhythmic nod at the muzzle rather than translating the head alone.
+        const crouch = strength * (0.9 + 0.1 * Math.sin(seconds * 1.8));
+        const nibble = Math.sin(seconds * 7.5) * 1.6 * strength;
+        pose.trunk.x += 4 * crouch;
+        pose.trunk.y += 9 * crouch;
+        pose.headLean.x += 15 * crouch;
+        pose.headLean.y += 20 * crouch + nibble;
+        pose.headYaw += 0.035 * crouch;
+        pose.headPitch += 0.075 * crouch + Math.sin(seconds * 7.5) * 0.012 * strength;
+        pose.left.x += 2 * crouch;
+        pose.right.x -= 2 * crouch;
+        pose.left.y += 3 * crouch;
+        pose.right.y += 3 * crouch;
+        pose.tail += Math.sin(seconds * 5) * 2 * strength;
         break;
+      }
       case "roll": {
         // A low, side-to-side tumble: rotate around the belly and tuck the paws.
         const rollPhase = seconds * 5.4;
