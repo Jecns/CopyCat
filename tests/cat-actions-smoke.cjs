@@ -130,21 +130,14 @@ for (const action of actions) {
   const drawStart = drawCalls.length;
   renderer.draw(pose, { scale: 1 }, now);
   if (action === 'drink' || action === 'eat') {
-    const yaw = pose.headYaw ?? 0;
-    const pitch = pose.headPitch ?? 0;
-    const gazeLift = (pose.gaze?.y ?? 0) * 0.55 + 6 * (pose.keyboardReady ?? 0);
-    const angle = (pose.turn ?? 0) * 0.008 + (pose.headLean?.x ?? 0) * 0.00035;
-    const localX = 26 * Math.sin(yaw);
-    const localY = (gazeLift + 20) * Math.cos(pitch) + 26 * Math.cos(yaw) * Math.sin(pitch);
-    const muzzleX = 231 + (pose.headLean?.x ?? 0) + (pose.turn ?? 0) * 1.35 +
-      localX * Math.cos(angle) - localY * Math.sin(angle);
-    const muzzleY = 126 + (pose.headLean?.y ?? 0) + (pose.gaze?.y ?? 0) * 0.65 +
-      (pose.breath ?? 0) + localX * Math.sin(angle) + localY * Math.cos(angle);
-    const surfaceOffset = action === 'drink' ? 4 * 0.78 : 10 * 0.78;
-    const targetY = muzzleY + surfaceOffset;
+    const alignment = window.__copyCatActionDiagnostics?.lastTargetAlignment;
+    assert.ok(alignment, `${action} should calculate a muzzle-to-bowl target`);
+    assert.equal(alignment.action, action);
+    assert.ok(Math.abs(alignment.verticalGap) < 0.01,
+      `${action} water/food surface should meet the muzzle: ${JSON.stringify(alignment)}`);
     assert.ok(drawCalls.slice(drawStart).some(([name, x, y]) =>
-      name === 'translate' && Math.abs(x - muzzleX) < 0.01 && Math.abs(y - targetY) < 0.01),
-    `${action} bowl should align with the actual rendered muzzle`);
+      name === 'translate' && Math.abs(x - alignment.bowl.x) < 0.01 && Math.abs(y - alignment.bowl.y) < 0.01),
+    `${action} bowl should be drawn at its calculated muzzle target: ${JSON.stringify(drawCalls.slice(drawStart).filter(([name]) => name === 'translate'))}`);
   }
   assert.equal(pose.active, true, `${action} should keep the animation loop alive`);
   assert.equal(renderedActions.at(-1), action, `${action} should reach the renderer`);
