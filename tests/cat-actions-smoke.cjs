@@ -135,8 +135,8 @@ for (const action of actions) {
     const alignment = window.__copyCatActionDiagnostics?.lastTargetAlignment;
     assert.ok(alignment, `${action} should calculate a muzzle-to-bowl target`);
     assert.equal(alignment.action, action);
-    assert.ok(Math.abs(alignment.verticalGap) < 0.01,
-      `${action} water/food surface should meet the muzzle: ${JSON.stringify(alignment)}`);
+    assert.ok(Math.abs(alignment.targetSurfaceY - alignment.targetMuzzle.y) < 0.01,
+      `${action} bowl surface should be placed at the intended contact point: ${JSON.stringify(alignment)}`);
     assert.ok(drawCalls.slice(drawStart).some(([name, x, y]) =>
       name === 'translate' && Math.abs(x - alignment.bowl.x) < 0.01 && Math.abs(y - alignment.bowl.y) < 0.01),
     `${action} bowl should be drawn at its calculated muzzle target: ${JSON.stringify(drawCalls.slice(drawStart).filter(([name]) => name === 'translate'))}`);
