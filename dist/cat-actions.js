@@ -95,7 +95,7 @@ if (bridge?.model && bridge?.renderer) {
         pose.tail += Math.sin(seconds * 5) * 2.5 * strength;
         break;
       case "roll":
-        pose.rollAngle = progress * Math.PI * 2;
+        pose.rollAngle = Math.sin(progress * Math.PI * 4) * 0.42;
         pose.breath += Math.sin(seconds * 7) * 2.5;
         pose.tail += Math.sin(seconds * 9) * 6;
         break;
