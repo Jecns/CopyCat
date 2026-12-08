@@ -94,19 +94,33 @@ if (bridge?.model && bridge?.renderer) {
         pose.trunk.y += 5 * strength;
         pose.tail += Math.sin(seconds * 5) * 2.5 * strength;
         break;
-      case "roll":
-        pose.rollAngle = Math.sin(progress * Math.PI * 4) * 0.42;
-        pose.breath += Math.sin(seconds * 7) * 2.5;
-        pose.tail += Math.sin(seconds * 9) * 6;
+      case "roll": {
+        // A low, side-to-side tumble: rotate around the belly and tuck the paws.
+        const rollPhase = seconds * 5.4;
+        pose.rollAngle = Math.sin(rollPhase) * 0.58;
+        pose.trunk.x += Math.sin(rollPhase) * 7 * strength;
+        pose.trunk.y += 7 * strength;
+        pose.left.x += 10 * strength;
+        pose.right.x -= 10 * strength;
+        pose.left.y -= 8 * strength;
+        pose.right.y -= 8 * strength;
+        pose.breath += Math.sin(seconds * 7) * 2;
+        pose.tail += Math.sin(seconds * 9) * 8;
         break;
+      }
       case "cuddle":
-        pose.headLean.x += Math.sin(seconds * 2.8) * 9 * strength - 5 * strength;
-        pose.headLean.y -= 9 * strength;
-        pose.headYaw += Math.sin(seconds * 2.1) * 0.07 * strength;
-        pose.closed = Math.max(pose.closed, 0.18 + pulse(seconds, 2.5) * 0.18 * strength);
-        pose.petting = Math.max(pose.petting, 0.72 * strength);
-        pose.earLeft -= 2.5 * strength;
-        pose.earRight += 2.5 * strength;
+        // Bring both paws back from the mouse instead of stretching one arm across it.
+        pose.left.x += (209 - pose.left.x) * 0.78 * strength;
+        pose.left.y += (322 - pose.left.y) * 0.78 * strength;
+        pose.right.x += (250 - pose.right.x) * 0.78 * strength;
+        pose.right.y += (323 - pose.right.y) * 0.78 * strength;
+        pose.headLean.x += Math.sin(seconds * 2.8) * 5 * strength - 3 * strength;
+        pose.headLean.y -= 5 * strength;
+        pose.headYaw += Math.sin(seconds * 2.1) * 0.06 * strength;
+        pose.closed = Math.max(pose.closed, 0.16 + pulse(seconds, 2.5) * 0.2 * strength);
+        pose.petting = Math.max(pose.petting, 0.58 * strength);
+        pose.earLeft -= 2 * strength;
+        pose.earRight += 2 * strength;
         break;
       case "nap":
         pose.sleeping = true;
@@ -116,27 +130,31 @@ if (bridge?.model && bridge?.renderer) {
         pose.tail *= 0.45;
         break;
       case "stretch": {
+        // Extend both forepaws upward/forward while arching the back slightly.
         const reach = Math.sin(Math.PI * clamp(progress / 0.78));
-        pose.trunk.y -= 7 * reach;
-        pose.headLean.y -= 5 * reach;
-        pose.headPitch -= 0.05 * reach;
-        pose.left.x -= 10 * reach;
-        pose.left.y += 11 * reach;
-        pose.right.x += 10 * reach;
-        pose.right.y += 11 * reach;
-        pose.tail += 7 * reach;
+        pose.trunk.y -= 13 * reach;
+        pose.trunk.x += Math.sin(seconds * 2) * 2 * reach;
+        pose.headLean.y -= 8 * reach;
+        pose.headPitch -= 0.075 * reach;
+        pose.left.x -= 7 * reach;
+        pose.left.y -= 18 * reach;
+        pose.right.x += 7 * reach;
+        pose.right.y -= 18 * reach;
+        pose.tail += 10 * reach;
         break;
       }
-      case "play":
-        pose.headLean.x += 11 * Math.sin(seconds * 3.6) * strength;
-        pose.headLean.y += 5 * Math.sin(seconds * 5.2) * strength;
-        pose.gaze.x += 16 * Math.sin(seconds * 3.2) * strength;
-        pose.gaze.y += 7 * Math.cos(seconds * 3.2) * strength;
-        pose.headYaw += 0.09 * Math.sin(seconds * 3.2) * strength;
-        pose.left.x += 9 * Math.max(0, Math.sin(seconds * 4.8)) * strength;
-        pose.left.y -= 5 * Math.max(0, Math.sin(seconds * 4.8)) * strength;
+      case "play": {
+        const pawReach = Math.max(0, Math.sin(seconds * 4.8));
+        pose.headLean.x += 8 * Math.sin(seconds * 3.6) * strength;
+        pose.headLean.y += 4 * Math.sin(seconds * 5.2) * strength;
+        pose.gaze.x += 13 * Math.sin(seconds * 3.2) * strength;
+        pose.gaze.y += 5 * Math.cos(seconds * 3.2) * strength;
+        pose.headYaw += 0.07 * Math.sin(seconds * 3.2) * strength;
+        pose.left.x += 13 * pawReach * strength;
+        pose.left.y -= 10 * pawReach * strength;
         pose.tail += 7 * Math.sin(seconds * 5) * strength;
         break;
+      }
       default:
         break;
     }
@@ -211,8 +229,9 @@ if (bridge?.model && bridge?.renderer) {
   }
 
   function drawYarn(ctx, time) {
-    const x = 326 + Math.sin(time * 2.6) * 7;
-    const y = 267 + Math.cos(time * 3.2) * 4;
+    // Keep the ball beside the cat, not on its tail; the ball moves independently.
+    const x = 350 + Math.sin(time * 2.6) * 16;
+    const y = 326 + Math.cos(time * 3.2) * 7;
     ctx.save();
     ctx.strokeStyle = "#b9789d";
     ctx.lineWidth = 2.4;
@@ -243,18 +262,15 @@ if (bridge?.model && bridge?.renderer) {
 
   // Draw every add-on in the renderer's existing scene transform.
   // This keeps props and effects aligned with the original cat at every scale/DPR.
+  let sceneTransform = null;
   const drawKeyboard = renderer.keyboard.bind(renderer);
   renderer.keyboard = (pose, settings, now, dpr) => {
+    // The renderer has already applied its scene transform at this hook.
+    sceneTransform = renderer.ctx.getTransform?.() ?? null;
     drawKeyboard(pose, settings, now, dpr);
     if (!pose.action) return;
 
     const seconds = pose.actionElapsed ?? 0;
-    // Keep the prop low and slightly to the cat's right, clear of its torso.
-    // Only one bowl is rendered for the active feeding action.
-    if (pose.action === "drink") drawBowl(renderer.ctx, 320, 292, "water", seconds);
-    if (pose.action === "eat") drawBowl(renderer.ctx, 320, 292, "food", seconds);
-    if (pose.action === "play") drawYarn(renderer.ctx, seconds);
-
     const definition = actionCatalog[pose.action];
     if (!definition) return;
     const ctx = renderer.ctx;
@@ -314,7 +330,24 @@ if (bridge?.model && bridge?.renderer) {
   // The renderer then draws the cat, keyboard, props and effects in one coordinate space.
   const drawFrame = renderer.draw.bind(renderer);
   renderer.draw = (sourcePose, settings, now, handover) => {
-    drawFrame(makeActionPose(sourcePose, now), settings, now, handover);
+    const pose = makeActionPose(sourcePose, now);
+    sceneTransform = null;
+    drawFrame(pose, settings, now, handover);
+
+    // Props are foreground objects. Draw them after the cat, keyboard and paws,
+    // using the exact transform captured inside the original renderer pipeline.
+    if (!pose.action || !sceneTransform) return;
+    const ctx = renderer.ctx;
+    ctx.save();
+    ctx.setTransform(
+      sceneTransform.a, sceneTransform.b, sceneTransform.c,
+      sceneTransform.d, sceneTransform.e, sceneTransform.f,
+    );
+    const seconds = pose.actionElapsed ?? 0;
+    if (pose.action === "drink") drawBowl(ctx, 350, 350, "water", seconds);
+    if (pose.action === "eat") drawBowl(ctx, 350, 350, "food", seconds);
+    if (pose.action === "play") drawYarn(ctx, seconds);
+    ctx.restore();
   };
 
   function drawHeart(ctx, x, y, size, alpha) {
