@@ -52,7 +52,9 @@ function installCatActions(bridge) {
         pose.active = true;
       }
     }
-    return pose;
+    // Inject the action into the model's returned pose, which is the exact
+    // object consumed by the app's animation loop and Canvas renderer.
+    return makeActionPose(pose, now);
   };
 
   function makeActionPose(source, now) {
@@ -349,7 +351,8 @@ function installCatActions(bridge) {
   // The renderer then draws the cat, keyboard, props and effects in one coordinate space.
   const drawFrame = renderer.draw.bind(renderer);
   renderer.draw = (sourcePose, settings, now, handover) => {
-    const pose = makeActionPose(sourcePose, now);
+    // model.update already returned the fully composed action pose.
+    const pose = sourcePose;
     sceneTransform = null;
     drawFrame(pose, settings, now, handover);
 
