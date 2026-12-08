@@ -585,6 +585,9 @@ function installCatActions(bridge) {
         targetSurfaceY: Number((bowl.y - surfaceOffset).toFixed(2)),
         verticalGap: Number((muzzle.y - (bowl.y - surfaceOffset)).toFixed(2)),
       };
+      if (window.__copyCatActionDiagnostics) {
+        window.__copyCatActionDiagnostics.lastTargetAlignment = diagnostics.lastTargetAlignment;
+      }
       drawBowl(ctx, bowl.x, bowl.y, kind, seconds);
     }
     if (pose.action === "play") drawYarn(ctx, seconds);
