@@ -24,6 +24,9 @@ function installCatActions(bridge) {
     updates: 0,
     draws: 0,
     lastPose: "none",
+    lastAction: null,
+    lastComposedAction: "none",
+    lastDrawAction: "none",
     lastError: "",
   };
   const diagnosticEvents = [];
@@ -119,7 +122,10 @@ function installCatActions(bridge) {
     const startedAt = Date.now();
     diagnostics.clicks += 1;
     activeAction = { name, startedAt, duration: definition.duration };
-    recordDiagnostic("action-start", { action: name });
+    diagnostics.lastAction = { name, startedAt: new Date(startedAt).toISOString(), duration: definition.duration };
+    diagnostics.lastComposedAction = "pending";
+    diagnostics.lastDrawAction = "pending";
+    recordDiagnostic("action-start", { action: name, duration: definition.duration });
     publishDiagnostics();
     model.lastAction = startedAt;
     model.pose.active = true;
@@ -138,6 +144,7 @@ function installCatActions(bridge) {
     const pose = model.pose;
     if (activeAction) {
       if (now - activeAction.startedAt >= activeAction.duration) {
+        recordDiagnostic("action-finished", { action: activeAction.name, elapsed: now - activeAction.startedAt });
         activeAction = null;
       } else {
         pose.active = true;
@@ -146,9 +153,20 @@ function installCatActions(bridge) {
     // Inject the action into the model's returned pose, which is the exact
     // object consumed by the app's animation loop and Canvas renderer.
     const composedPose = makeActionPose(pose, now);
-    diagnostics.lastPose = activeAction
-      ? (composedPose.action + " / head=" + Math.round(composedPose.headLean.x) + "," + Math.round(composedPose.headLean.y) + " / trunk=" + Math.round(composedPose.trunk.x) + "," + Math.round(composedPose.trunk.y))
-      : "none";
+    if (composedPose.action) {
+      diagnostics.lastComposedAction = composedPose.action;
+      diagnostics.lastPose = composedPose.action +
+        " / head=" + Math.round(composedPose.headLean.x) + "," + Math.round(composedPose.headLean.y) +
+        " / trunk=" + Math.round(composedPose.trunk.x) + "," + Math.round(composedPose.trunk.y);
+      if (diagnosticEvents.filter((event) => event.type === "action-pose-composed").length === 0) {
+        recordDiagnostic("action-pose-composed", {
+          action: composedPose.action,
+          actionElapsed: composedPose.actionElapsed,
+          headLean: { ...composedPose.headLean },
+          trunk: { ...composedPose.trunk },
+        });
+      }
+    }
     if (diagnostics.updates % 10 === 0) publishDiagnostics();
     return composedPose;
   };
@@ -449,6 +467,15 @@ function installCatActions(bridge) {
   renderer.draw = (sourcePose, settings, now, handover) => {
     // model.update already returned the fully composed action pose.
     const pose = sourcePose;
+    diagnostics.lastDrawAction = pose?.action || "none";
+    if (pose?.action && diagnosticEvents.filter((event) => event.type === "action-pose-received-by-renderer").length === 0) {
+      recordDiagnostic("action-pose-received-by-renderer", {
+        action: pose.action,
+        actionElapsed: pose.actionElapsed,
+        headLean: pose.headLean ? { ...pose.headLean } : null,
+        trunk: pose.trunk ? { ...pose.trunk } : null,
+      });
+    }
     sceneTransform = null;
     try {
       drawFrame(pose, settings, now, handover);
