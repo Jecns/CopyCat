@@ -140,7 +140,7 @@ assert.ok(requestedFrames > beforeDrawRequests,
   'active action rendering should request the next animation frame');
 assert.ok(drawCalls.length > 100, 'Canvas props and effects should be drawn');
 const transformCalls = drawCalls.filter(([name]) => name === 'setTransform');
-assert.equal(transformCalls.length, actions.length,
-  'each active action should restore the captured scene transform for foreground rendering');
+assert.equal(transformCalls.length, actions.length + 1,
+  'each active action and the continuous-frame check should restore the captured scene transform for foreground rendering');
 
 console.log(`Cat action smoke test passed (${actions.length} actions, ${drawCalls.length} Canvas calls).`);
