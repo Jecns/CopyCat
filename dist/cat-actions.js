@@ -414,8 +414,10 @@ if (bridge?.model && bridge?.renderer) {
 
   window.addEventListener("copycat-action", (event) => startAction(event.detail));
   if (typeof document !== "undefined") {
-    document.querySelectorAll("[data-cat-action]").forEach((button) => {
-      button.addEventListener("click", () => startAction(button.dataset.catAction));
+    // The preview UI is assembled dynamically; delegation also handles buttons added later.
+    document.addEventListener("click", (event) => {
+      const button = event.target?.closest?.("[data-cat-action]");
+      if (button?.dataset?.catAction) startAction(button.dataset.catAction);
     });
   }
   window.__copyCatActions = {
