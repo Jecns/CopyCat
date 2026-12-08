@@ -29,6 +29,7 @@ const context = new Proxy({}, {
       return () => gradient;
     }
     if (key === 'measureText') return () => ({ width: 20 });
+    if (key === 'getTransform') return () => ({ a: 1.2, b: 0, c: 0, d: 1.2, e: 12, f: 18 });
     if (key in target) return target[key];
     return (...args) => drawCalls.push([String(key), ...args]);
   },
@@ -117,5 +118,8 @@ window.__copyCatActions.stop();
 assert.equal(window.__copyCatActions.active, null, 'stop should clear the active action');
 assert.ok(requestedFrames >= actions.length + 1, 'each interaction should request a frame');
 assert.ok(drawCalls.length > 100, 'Canvas props and effects should be drawn');
+const transformCalls = drawCalls.filter(([name]) => name === 'setTransform');
+assert.equal(transformCalls.length, actions.filter((name) => ['drink', 'eat', 'play'].includes(name)).length,
+  'foreground props should be drawn with the captured scene transform');
 
 console.log(`Cat action smoke test passed (${actions.length} actions, ${drawCalls.length} Canvas calls).`);
