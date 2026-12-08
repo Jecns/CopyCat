@@ -44,7 +44,10 @@ function installCatActions(bridge) {
   // Keep the app's 60fps animation loop awake only while an interaction is active.
   const updateModel = model.update.bind(model);
   model.update = (delta, now = Date.now()) => {
-    const pose = updateModel(delta, now);
+    // The base engine mutates model.pose in place and intentionally returns undefined.
+    // Read the authoritative pose after updating; never treat the return value as a pose.
+    updateModel(delta, now);
+    const pose = model.pose;
     if (activeAction) {
       if (now - activeAction.startedAt >= activeAction.duration) {
         activeAction = null;
