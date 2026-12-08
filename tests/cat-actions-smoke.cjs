@@ -70,7 +70,7 @@ const model = {
   },
   update() {
     this.pose.active = false;
-    return this.pose;
+    // Match the real application model: update mutates pose and returns undefined.
   },
 };
 
@@ -125,6 +125,8 @@ for (const action of actions) {
   window.dispatchEvent(new CustomEvent('copycat-action', { detail: action }));
   const now = Date.now() + 300;
   const pose = model.update(1 / 60, now);
+  assert.ok(pose, `${action} should produce a composed pose from model.pose`);
+  assert.equal(model.pose.active, true, `${action} must keep the base animation loop active`);
   renderer.draw(pose, { scale: 1 }, now);
   assert.equal(pose.active, true, `${action} should keep the animation loop alive`);
   assert.equal(renderedActions.at(-1), action, `${action} should reach the renderer`);
@@ -134,6 +136,7 @@ for (const action of actions) {
 window.dispatchEvent(new CustomEvent('copycat-action', { detail: 'nap' }));
 const expiryNow = Date.now() + 11000;
 const expiredPose = model.update(1 / 60, expiryNow);
+assert.ok(expiredPose, 'expired action update should still return the base pose');
 renderer.draw(expiredPose, { scale: 1 }, expiryNow);
 assert.equal(window.__copyCatActions.active, null, 'actions should expire automatically');
 
