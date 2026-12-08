@@ -101,6 +101,7 @@ function installCatActions(bridge) {
       " | 更新: " + diagnostics.updates +
       " | 绘制: " + diagnostics.draws +
       "\n动作: " + active + " | 姿态: " + diagnostics.lastPose +
+      "\n组合姿态: " + diagnostics.lastComposedAction + " | 绘制收到: " + diagnostics.lastDrawAction +
       (diagnostics.lastError ? "\n错误: " + diagnostics.lastError : "");
   }
   publishDiagnostics();
