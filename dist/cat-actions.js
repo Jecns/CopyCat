@@ -239,13 +239,6 @@ if (bridge?.model && bridge?.renderer) {
     ctx.restore();
   }
 
-  function drawProps(ctx, pose, now, scale) {
-    const seconds = pose.actionElapsed ?? 0;
-    if (pose.action === "drink") drawBowl(ctx, 286, 235, "water", seconds);
-    if (pose.action === "eat") drawBowl(ctx, 286, 235, "food", seconds);
-    if (pose.action === "play") drawYarn(ctx, seconds);
-  }
-
   // Draw every add-on in the renderer's existing scene transform.
   // This keeps props and effects aligned with the original cat at every scale/DPR.
   const drawKeyboard = renderer.keyboard.bind(renderer);
