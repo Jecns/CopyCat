@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 
 const listeners = new Map();
 const documentListeners = new Map();
+const scheduledCallbacks = [];
 const document = {
   addEventListener(name, callback) { documentListeners.set(name, callback); },
   dispatchEvent(event) { documentListeners.get(event.type)?.(event); },
@@ -16,6 +17,10 @@ const window = {
   },
   dispatchEvent(event) {
     listeners.get(event.type)?.(event);
+  },
+  setTimeout(callback) {
+    scheduledCallbacks.push(callback);
+    return scheduledCallbacks.length;
   },
 };
 
@@ -81,14 +86,6 @@ const renderer = {
 };
 
 let requestedFrames = 0;
-window.__copyCatActionBridge = {
-  model,
-  renderer,
-  requestFrame() {
-    requestedFrames += 1;
-  },
-};
-
 const source = fs.readFileSync(
   path.join(__dirname, '..', 'frontend', 'cat-actions.js'),
   'utf8',
@@ -101,6 +98,20 @@ vm.runInNewContext(source, {
   console,
   document,
 }, { filename: 'cat-actions.js' });
+
+// Simulate the app module finishing after the extension module evaluates.
+// The extension must wait for the bridge instead of silently remaining inert.
+assert.equal(window.__copyCatActionStatus, 'waiting-for-renderer');
+window.__copyCatActionBridge = {
+  model,
+  renderer,
+  requestFrame() {
+    requestedFrames += 1;
+  },
+};
+assert.equal(scheduledCallbacks.length, 1, 'extension should retry while renderer is unavailable');
+scheduledCallbacks.shift()();
+assert.equal(window.__copyCatActionStatus, 'ready', 'extension should install when renderer bridge appears');
 
 const actions = ['drink', 'eat', 'roll', 'cuddle', 'nap', 'stretch', 'play'];
 
