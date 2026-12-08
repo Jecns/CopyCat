@@ -32,6 +32,7 @@ function installCatActions(bridge) {
       active: activeAction ? { ...activeAction } : null,
       bridge: !!(window.__copyCatActionBridge?.model && window.__copyCatActionBridge?.renderer),
     };
+    if (typeof document === "undefined" || !document.getElementById || !document.createElement || !document.body) return;
     let panel = document.getElementById("copycat-action-diagnostics");
     if (!panel && document.body) {
       panel = document.createElement("div");
