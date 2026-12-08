@@ -154,6 +154,17 @@ for (const action of actions) {
     assert.ok(drawCalls.slice(drawStart).some(([name]) => name === 'ellipse'), `${action} should draw the bowl surface`);
     assert.ok(Math.abs(alignment.targetSurfaceY - alignment.targetMuzzle.y) < 0.01,
       `${action} bowl surface should be placed at the intended contact point: ${JSON.stringify(alignment)}`);
+    if (action === 'drink') {
+      const startedAt = window.__copyCatActions.active.startedAt;
+      const earlyPose = model.update(1 / 60, startedAt + 900);
+      renderer.draw(earlyPose, { scale: 1 }, startedAt + 900);
+      const earlyWater = window.__copyCatActionDiagnostics.lastWaterLevel;
+      const laterPose = model.update(1 / 60, startedAt + 5600);
+      renderer.draw(laterPose, { scale: 1 }, startedAt + 5600);
+      const laterWater = window.__copyCatActionDiagnostics.lastWaterLevel;
+      assert.ok(earlyWater > laterWater, `water level should decrease as the cat drinks: early=${earlyWater}, later=${laterWater}`);
+      assert.ok(laterWater < 0.5, `water should be visibly lower near the end of drinking: ${laterWater}`);
+    }
     assert.ok(drawCalls.slice(drawStart).some(([name, x, y]) =>
       name === 'translate' && Math.abs(x - alignment.bowl.x) < 0.01 && Math.abs(y - alignment.bowl.y) < 0.01),
     `${action} bowl should be drawn at its calculated muzzle target: ${JSON.stringify(drawCalls.slice(drawStart).filter(([name]) => name === 'translate'))}`);
