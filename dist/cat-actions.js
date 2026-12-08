@@ -18,6 +18,39 @@ function installCatActions(bridge) {
   };
 
   let activeAction = null;
+  const diagnostics = {
+    status: "installed",
+    clicks: 0,
+    updates: 0,
+    draws: 0,
+    lastPose: "none",
+    lastError: "",
+  };
+  function publishDiagnostics() {
+    window.__copyCatActionDiagnostics = {
+      ...diagnostics,
+      active: activeAction ? { ...activeAction } : null,
+      bridge: !!(window.__copyCatActionBridge?.model && window.__copyCatActionBridge?.renderer),
+    };
+    if (typeof document === "undefined" || !document.getElementById || !document.createElement || !document.body) return;
+    let panel = document.getElementById("copycat-action-diagnostics");
+    if (!panel && document.body) {
+      panel = document.createElement("div");
+      panel.id = "copycat-action-diagnostics";
+      panel.style.cssText = "position:fixed;z-index:99999;left:8px;bottom:8px;max-width:calc(100vw - 16px);padding:7px 10px;border:1px solid #9aaa8b;border-radius:8px;background:rgba(255,250,235,.96);color:#354333;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none;box-shadow:0 2px 10px #0002";
+      document.body.appendChild(panel);
+    }
+    if (panel) {
+      const active = activeAction ? activeAction.name : "none";
+      panel.textContent = "CopyCat 动作诊断\\n扩展: " + diagnostics.status +
+        " | 点击: " + diagnostics.clicks +
+        " | 更新: " + diagnostics.updates +
+        " | 绘制: " + diagnostics.draws +
+        "\\n动作: " + active + " | 姿态: " + diagnostics.lastPose +
+        (diagnostics.lastError ? "\\n错误: " + diagnostics.lastError : "");
+    }
+  }
+  publishDiagnostics();
   const clamp = (value, min = 0, max = 1) => Math.max(min, Math.min(max, value));
   const smooth = (value) => {
     const t = clamp(value);
@@ -34,7 +67,9 @@ function installCatActions(bridge) {
     const definition = actionCatalog[name];
     if (!definition) return;
     const startedAt = Date.now();
+    diagnostics.clicks += 1;
     activeAction = { name, startedAt, duration: definition.duration };
+    publishDiagnostics();
     model.lastAction = startedAt;
     model.pose.active = true;
     model.pose.sleeping = false;
@@ -47,6 +82,7 @@ function installCatActions(bridge) {
     // The base engine mutates model.pose in place and intentionally returns undefined.
     // Read the authoritative pose after updating; never treat the return value as a pose.
     updateModel(delta, now);
+    diagnostics.updates += 1;
     const pose = model.pose;
     if (activeAction) {
       if (now - activeAction.startedAt >= activeAction.duration) {
@@ -57,7 +93,12 @@ function installCatActions(bridge) {
     }
     // Inject the action into the model's returned pose, which is the exact
     // object consumed by the app's animation loop and Canvas renderer.
-    return makeActionPose(pose, now);
+    const composedPose = makeActionPose(pose, now);
+    diagnostics.lastPose = activeAction
+      ? (composedPose.action + " / head=" + Math.round(composedPose.headLean.x) + "," + Math.round(composedPose.headLean.y) + " / trunk=" + Math.round(composedPose.trunk.x) + "," + Math.round(composedPose.trunk.y))
+      : "none";
+    if (diagnostics.updates % 10 === 0) publishDiagnostics();
+    return composedPose;
   };
 
   function makeActionPose(source, now) {
@@ -357,7 +398,15 @@ function installCatActions(bridge) {
     // model.update already returned the fully composed action pose.
     const pose = sourcePose;
     sceneTransform = null;
-    drawFrame(pose, settings, now, handover);
+    try {
+      drawFrame(pose, settings, now, handover);
+      diagnostics.draws += 1;
+    } catch (error) {
+      diagnostics.lastError = String(error?.stack || error);
+      diagnostics.status = "draw-error";
+      publishDiagnostics();
+      throw error;
+    }
 
     // The original model's pose.active only tracks its own mouse/keyboard
     // interactions. It does not know about extension actions, so explicitly
@@ -366,6 +415,7 @@ function installCatActions(bridge) {
 
     // Props are foreground objects. Draw them after the cat, keyboard and paws,
     // using the exact transform captured inside the original renderer pipeline.
+    if (diagnostics.draws % 10 === 0) publishDiagnostics();
     if (!pose.action || !sceneTransform) return;
     const ctx = renderer.ctx;
     ctx.save();
@@ -427,7 +477,10 @@ function installCatActions(bridge) {
     // The preview UI is assembled dynamically; delegation also handles buttons added later.
     document.addEventListener("click", (event) => {
       const button = event.target?.closest?.("[data-cat-action]");
-      if (button?.dataset?.catAction) startAction(button.dataset.catAction);
+      if (button?.dataset?.catAction) {
+        startAction(button.dataset.catAction);
+        publishDiagnostics();
+      }
     });
   }
   window.__copyCatActions = {
@@ -438,6 +491,8 @@ function installCatActions(bridge) {
     },
   };
   window.__copyCatActionStatus = "ready";
+  diagnostics.status = "ready";
+  publishDiagnostics();
   return true;
   }
   return false;
