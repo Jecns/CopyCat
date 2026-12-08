@@ -62,6 +62,8 @@ const model = {
     right: { x: 250, y: 323 },
     headYaw: 0,
     headPitch: 0,
+    turn: 0,
+    keyboardReady: 0,
     tail: 0,
     breath: 0,
     petting: 0,
