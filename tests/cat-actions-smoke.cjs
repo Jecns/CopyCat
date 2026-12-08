@@ -90,7 +90,7 @@ const renderer = {
 
 let requestedFrames = 0;
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'frontend', 'cat-actions-v8.js'),
+  path.join(__dirname, '..', 'frontend', 'cat-actions-v9.js'),
   'utf8',
 );
 vm.runInNewContext(source, {
@@ -150,9 +150,8 @@ for (const action of actions) {
     assert.ok(alignment, `${action} should calculate a muzzle-to-bowl target`);
     assert.equal(alignment.action, action);
     assert.equal(alignment.bowlLowering, 16, `${action} bowl should sit slightly lower`);
-    assert.equal(alignment.bowlHeldBy, 'human-hand', `${action} should show a human hand holding the bowl`);
-    assert.ok(drawCalls.slice(drawStart).filter(([name]) => name === 'bezierCurveTo').length >= 2, `${action} should draw the human forearm`);
-    assert.ok(drawCalls.slice(drawStart).filter(([name]) => name === 'quadraticCurveTo').length >= 5, `${action} should draw the human palm and curled fingers`);
+    assert.equal(alignment.bowlHeldBy, 'none', `${action} bowl should not have a hand attached`);
+    assert.ok(drawCalls.slice(drawStart).some(([name]) => name === 'ellipse'), `${action} should draw the bowl surface`);
     assert.ok(Math.abs(alignment.targetSurfaceY - alignment.targetMuzzle.y) < 0.01,
       `${action} bowl surface should be placed at the intended contact point: ${JSON.stringify(alignment)}`);
     assert.ok(drawCalls.slice(drawStart).some(([name, x, y]) =>
