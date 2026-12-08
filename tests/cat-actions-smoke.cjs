@@ -129,6 +129,15 @@ assert.equal(window.__copyCatActions.active, null, 'actions should expire automa
 window.__copyCatActions.stop();
 assert.equal(window.__copyCatActions.active, null, 'stop should clear the active action');
 assert.ok(requestedFrames >= actions.length + 1, 'each interaction should request a frame');
+
+// A rendered active action must schedule its next frame even if the base
+// model does not mark its own pose as active.
+const beforeDrawRequests = requestedFrames;
+window.dispatchEvent(new CustomEvent('copycat-action', { detail: 'drink' }));
+const actionPose = model.update(1 / 60, Date.now() + 350);
+renderer.draw(actionPose, { scale: 1 }, Date.now() + 350);
+assert.ok(requestedFrames > beforeDrawRequests,
+  'active action rendering should request the next animation frame');
 assert.ok(drawCalls.length > 100, 'Canvas props and effects should be drawn');
 const transformCalls = drawCalls.filter(([name]) => name === 'setTransform');
 assert.equal(transformCalls.length, actions.length,
