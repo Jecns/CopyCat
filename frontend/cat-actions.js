@@ -354,6 +354,11 @@ if (bridge?.model && bridge?.renderer) {
     sceneTransform = null;
     drawFrame(pose, settings, now, handover);
 
+    // The original model's pose.active only tracks its own mouse/keyboard
+    // interactions. It does not know about extension actions, so explicitly
+    // keep requesting frames until the active action expires.
+    if (activeAction) bridge.requestFrame?.();
+
     // Props are foreground objects. Draw them after the cat, keyboard and paws,
     // using the exact transform captured inside the original renderer pipeline.
     if (!pose.action || !sceneTransform) return;
