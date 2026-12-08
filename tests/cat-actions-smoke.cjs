@@ -119,7 +119,7 @@ assert.equal(window.__copyCatActions.active, null, 'stop should clear the active
 assert.ok(requestedFrames >= actions.length + 1, 'each interaction should request a frame');
 assert.ok(drawCalls.length > 100, 'Canvas props and effects should be drawn');
 const transformCalls = drawCalls.filter(([name]) => name === 'setTransform');
-assert.equal(transformCalls.length, actions.filter((name) => ['drink', 'eat', 'play'].includes(name)).length,
-  'foreground props should be drawn with the captured scene transform');
+assert.equal(transformCalls.length, actions.length,
+  'each active action should restore the captured scene transform for foreground rendering');
 
 console.log(`Cat action smoke test passed (${actions.length} actions, ${drawCalls.length} Canvas calls).`);
