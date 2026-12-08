@@ -42,7 +42,7 @@ function installCatActions(bridge) {
     return {
       project: "Jecns/CopyCat",
       diagnosticBuild: DIAGNOSTIC_BUILD,
-      scriptUrl: import.meta.url,
+      scriptUrl: typeof document !== "undefined" ? (document.querySelector?.('script[src*="cat-actions-v4.js"]')?.src || "") : "",
       capturedAt: new Date().toISOString(),
       page: typeof location !== "undefined" ? location.href : "unknown",
       userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
