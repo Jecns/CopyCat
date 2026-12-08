@@ -26,23 +26,69 @@ function installCatActions(bridge) {
     lastPose: "none",
     lastError: "",
   };
-  function publishDiagnostics() {
-    window.__copyCatActionDiagnostics = {
+  const diagnosticEvents = [];
+  function recordDiagnostic(type, detail = {}) {
+    diagnosticEvents.push({ at: new Date().toISOString(), type, ...detail });
+    if (diagnosticEvents.length > 80) diagnosticEvents.shift();
+  }
+  function collectDiagnosticReport() {
+    const canvas = typeof document !== "undefined" ? document.querySelector?.("canvas") : null;
+    return {
+      project: "Jecns/CopyCat",
+      capturedAt: new Date().toISOString(),
+      page: typeof location !== "undefined" ? location.href : "unknown",
+      userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
+      viewport: { width: window.innerWidth || 0, height: window.innerHeight || 0, devicePixelRatio: window.devicePixelRatio || 1 },
+      canvas: canvas ? { width: canvas.width, height: canvas.height, clientWidth: canvas.clientWidth, clientHeight: canvas.clientHeight } : null,
+      status: window.__copyCatActionStatus || diagnostics.status,
       ...diagnostics,
       active: activeAction ? { ...activeAction } : null,
       bridge: !!(window.__copyCatActionBridge?.model && window.__copyCatActionBridge?.renderer),
+      modelUpdateWrapped: !!window.__copyCatActions,
+      events: diagnosticEvents.slice(-80),
     };
+  }
+  function submitDiagnosticReport() {
+    const report = collectDiagnosticReport();
+    const body = [
+      "## 自动诊断报告",
+      "",
+      "请根据以下浏览器运行数据排查猫咪动作不可见的问题。此报告由页面诊断按钮生成。",
+      "",
+      "```json",
+      JSON.stringify(report, null, 2),
+      "```",
+    ].join("\n");
+    const url = "https://github.com/Jecns/CopyCat/issues/new?title=" +
+      encodeURIComponent("[动作故障诊断] " + (report.active?.name || "动作不可见") + " - " + report.capturedAt) +
+      "&body=" + encodeURIComponent(body) +
+      "&labels=bug";
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+  function publishDiagnostics() {
+    window.__copyCatActionDiagnostics = collectDiagnosticReport();
     if (typeof document === "undefined" || !document.getElementById || !document.createElement || !document.body) return;
     let panel = document.getElementById("copycat-action-diagnostics");
-    if (!panel && document.body) {
+    if (!panel) {
       panel = document.createElement("div");
       panel.id = "copycat-action-diagnostics";
-      panel.style.cssText = "position:fixed;z-index:99999;left:8px;bottom:8px;max-width:calc(100vw - 16px);padding:7px 10px;border:1px solid #9aaa8b;border-radius:8px;background:rgba(255,250,235,.96);color:#354333;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none;box-shadow:0 2px 10px #0002";
+      panel.style.cssText = "position:fixed;z-index:99999;left:8px;bottom:8px;max-width:calc(100vw - 16px);padding:8px 10px;border:1px solid #9aaa8b;border-radius:8px;background:rgba(255,250,235,.97);color:#354333;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;pointer-events:auto;box-shadow:0 2px 10px #0002";
+      const summary = document.createElement("pre");
+      summary.id = "copycat-action-diagnostics-summary";
+      summary.style.cssText = "margin:0 0 6px;font:inherit;white-space:pre-wrap";
+      const button = document.createElement("button");
+      button.type = "button";
+      button.textContent = "提交诊断日志到 GitHub";
+      button.style.cssText = "padding:5px 9px;border:1px solid #78916d;border-radius:6px;background:#e8efdf;color:#354333;cursor:pointer;font:inherit;pointer-events:auto";
+      button.addEventListener("click", submitDiagnosticReport);
+      panel.appendChild(summary);
+      panel.appendChild(button);
       document.body.appendChild(panel);
     }
-    if (panel) {
+    const summary = document.getElementById("copycat-action-diagnostics-summary");
+    if (summary) {
       const active = activeAction ? activeAction.name : "none";
-      panel.textContent = "CopyCat 动作诊断\\n扩展: " + diagnostics.status +
+      summary.textContent = "CopyCat 动作诊断\\n扩展: " + diagnostics.status +
         " | 点击: " + diagnostics.clicks +
         " | 更新: " + diagnostics.updates +
         " | 绘制: " + diagnostics.draws +
@@ -69,6 +115,7 @@ function installCatActions(bridge) {
     const startedAt = Date.now();
     diagnostics.clicks += 1;
     activeAction = { name, startedAt, duration: definition.duration };
+    recordDiagnostic("action-start", { action: name });
     publishDiagnostics();
     model.lastAction = startedAt;
     model.pose.active = true;
@@ -83,6 +130,7 @@ function installCatActions(bridge) {
     // Read the authoritative pose after updating; never treat the return value as a pose.
     updateModel(delta, now);
     diagnostics.updates += 1;
+    if (diagnostics.updates === 1) recordDiagnostic("model-update-first", { delta, now });
     const pose = model.pose;
     if (activeAction) {
       if (now - activeAction.startedAt >= activeAction.duration) {
@@ -401,8 +449,10 @@ function installCatActions(bridge) {
     try {
       drawFrame(pose, settings, now, handover);
       diagnostics.draws += 1;
+      if (diagnostics.draws === 1) recordDiagnostic("renderer-draw-first");
     } catch (error) {
       diagnostics.lastError = String(error?.stack || error);
+      recordDiagnostic("renderer-error", { error: diagnostics.lastError });
       diagnostics.status = "draw-error";
       publishDiagnostics();
       throw error;
@@ -473,6 +523,8 @@ function installCatActions(bridge) {
   }
 
   window.addEventListener("copycat-action", (event) => startAction(event.detail));
+  window.addEventListener("error", (event) => { diagnostics.lastError = String(event.message || event.error || "window error"); recordDiagnostic("window-error", { error: diagnostics.lastError }); publishDiagnostics(); });
+  window.addEventListener("unhandledrejection", (event) => { diagnostics.lastError = String(event.reason?.stack || event.reason || "unhandled rejection"); recordDiagnostic("unhandled-rejection", { error: diagnostics.lastError }); publishDiagnostics(); });
   if (typeof document !== "undefined") {
     // The preview UI is assembled dynamically; delegation also handles buttons added later.
     document.addEventListener("click", (event) => {
