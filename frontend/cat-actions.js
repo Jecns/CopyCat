@@ -313,6 +313,13 @@ if (bridge?.model && bridge?.renderer) {
     ctx.restore();
   };
 
+  // Inject the action pose before the original renderer paints the cat.
+  // The renderer then draws the cat, keyboard, props and effects in one coordinate space.
+  const drawFrame = renderer.draw.bind(renderer);
+  renderer.draw = (sourcePose, settings, now, handover) => {
+    drawFrame(makeActionPose(sourcePose, now), settings, now, handover);
+  };
+
   function drawHeart(ctx, x, y, size, alpha) {
     ctx.save();
     ctx.globalAlpha = alpha;
