@@ -34,6 +34,7 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      # Each push creates a fresh workflow run and a unique Pages artifact.
       - name: Upload static site
         uses: actions/upload-pages-artifact@v3
         with:
