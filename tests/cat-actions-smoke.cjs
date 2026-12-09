@@ -223,6 +223,12 @@ for (const action of actions) {
     assert.equal(reachPose.headYaw, 0, 'playing with yarn must not swing the cat head');
     assert.equal(reachPose.gaze.x, 0, 'playing with yarn must keep horizontal gaze stable');
     assert.equal(reachPose.gaze.y, 0, 'playing with yarn must keep vertical gaze stable');
+    assert.ok(reachPose.trunk.y > 8,
+      'the upper torso should lean forward with the paw instead of staying frozen');
+    assert.ok(reachPose.trunk.x > 0,
+      'the torso should shift horizontally toward the default yarn-ball position');
+    assert.ok(reachPose.headLean.y > 5,
+      'the head should follow the chest so the neck remains connected');
     assert.ok(reachPose.right.x > 250 || reachPose.left.x > 209,
       'the nearer forepaw should extend toward the yarn ball');
 
@@ -243,6 +249,11 @@ for (const action of actions) {
     const yarnAfter = window.__copyCatActions.yarnBall;
     assert.ok(yarnAfter.x < yarnBefore.x && yarnAfter.y < yarnBefore.y,
       'dragging the yarn ball should update its scene position');
+    const followPose = model.update(1 / 60, startedAt + 2200);
+    assert.ok(followPose.trunk.x < reachPose.trunk.x,
+      'the upper torso should shift with the ball when the user drags it left');
+    assert.ok(followPose.trunk.y < reachPose.trunk.y,
+      'the upper torso should adjust its forward lean when the user drags the ball upward');
     const pointerUp = {
       type: 'pointerup', pointerId: 7, clientX: 204, clientY: 189,
       cancelable: true, preventDefault() { this.prevented = true; },
