@@ -46,7 +46,7 @@ function installCatActions(bridge) {
     return {
       project: "Jecns/CopyCat",
       diagnosticBuild: DIAGNOSTIC_BUILD,
-      scriptUrl: typeof document !== "undefined" ? (document.querySelector?.('script[src*="cat-actions-v12.js"]')?.src || "") : "",
+      scriptUrl: typeof document !== "undefined" ? (document.querySelector?.('script[src*="cat-actions-v13.js"]')?.src || "") : "",
       capturedAt: new Date().toISOString(),
       page: typeof location !== "undefined" ? location.href : "unknown",
       userAgent: typeof navigator !== "undefined" ? navigator.userAgent : "unknown",
@@ -329,6 +329,8 @@ function installCatActions(bridge) {
   ];
   const suppressUserInput = (event) => {
     if (!activeAction) return;
+    // Keep action controls usable so the user can switch or stop play at any time.
+    if (activeAction.name === "play" && event.target?.closest?.("[data-cat-action]")) return;
     if (activeAction.name === "play" && event.type.startsWith("pointer")) handleYarnPointer(event);
     suppressedInputEvents += 1;
     if (event.cancelable) event.preventDefault();
@@ -348,7 +350,7 @@ function installCatActions(bridge) {
   // Keep the app's 60fps animation loop awake only while an interaction is active.
   // The host app does not send DOM mouse/keyboard events to the model. It sends
   // complete input frames through model.receive(). Freeze those frames during
-  // eating/drinking so the virtual cursor, key bubbles and pressed states stay put.
+  // food/water interactions and yarn play so input cannot pull the cat's gaze around.
   const receiveInputFrame = typeof model.receive === "function" ? model.receive.bind(model) : null;
   if (receiveInputFrame) {
     model.receive = (frame, now) => {
