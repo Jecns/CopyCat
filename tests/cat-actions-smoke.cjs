@@ -113,7 +113,7 @@ const renderer = {
 
 let requestedFrames = 0;
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'frontend', 'cat-actions-v13.js'),
+  path.join(__dirname, '..', 'frontend', 'cat-actions-v14.js'),
   'utf8',
 );
 vm.runInNewContext(source, {
