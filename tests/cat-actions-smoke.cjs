@@ -90,7 +90,7 @@ const renderer = {
 
 let requestedFrames = 0;
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'frontend', 'cat-actions-v9.js'),
+  path.join(__dirname, '..', 'frontend', 'cat-actions-v10.js'),
   'utf8',
 );
 vm.runInNewContext(source, {
@@ -165,6 +165,17 @@ for (const action of actions) {
       assert.ok(earlyWater > laterWater, `water level should decrease as the cat drinks: early=${earlyWater}, later=${laterWater}`);
       assert.ok(laterWater < 0.5, `water should be visibly lower near the end of drinking: ${laterWater}`);
     }
+    if (action === 'eat') {
+      const startedAt = window.__copyCatActions.active.startedAt;
+      const earlyPose = model.update(1 / 60, startedAt + 900);
+      renderer.draw(earlyPose, { scale: 1 }, startedAt + 900);
+      const earlyFood = window.__copyCatActionDiagnostics.lastFoodPieces;
+      const laterPose = model.update(1 / 60, startedAt + 5600);
+      renderer.draw(laterPose, { scale: 1 }, startedAt + 5600);
+      const laterFood = window.__copyCatActionDiagnostics.lastFoodPieces;
+      assert.ok(earlyFood > laterFood, `food pieces should decrease as the cat eats: early=${earlyFood}, later=${laterFood}`);
+      assert.ok(laterFood < 3, `food should be visibly reduced near the end of eating: ${laterFood}`);
+    }
     assert.ok(drawCalls.slice(drawStart).some(([name, x, y]) =>
       name === 'translate' && Math.abs(x - alignment.bowl.x) < 0.01 && Math.abs(y - alignment.bowl.y) < 0.01),
     `${action} bowl should be drawn at its calculated muzzle target: ${JSON.stringify(drawCalls.slice(drawStart).filter(([name]) => name === 'translate'))}`);
@@ -172,6 +183,15 @@ for (const action of actions) {
   assert.equal(pose.active, true, `${action} should keep the animation loop alive`);
   assert.equal(renderedActions.at(-1), action, `${action} should reach the renderer`);
   assert.equal(window.__copyCatActions.active.name, action);
+  if (action === 'roll') {
+    const startedAt = window.__copyCatActions.active.startedAt;
+    const midRoll = model.update(1 / 60, startedAt + 0.48 * window.__copyCatActions.active.duration);
+    assert.ok(midRoll.rollAngle > Math.PI,
+      `roll should rotate beyond a half-turn, not just rock side-to-side: angle=${midRoll.rollAngle}`);
+    const endRoll = model.update(1 / 60, startedAt + 0.8 * window.__copyCatActions.active.duration);
+    assert.ok(endRoll.rollAngle > Math.PI * 1.9,
+      `roll should complete a near-full rotation before recovery: angle=${endRoll.rollAngle}`);
+  }
 }
 
 window.dispatchEvent(new CustomEvent('copycat-action', { detail: 'nap' }));
