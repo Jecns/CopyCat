@@ -214,12 +214,12 @@ for (const action of actions) {
   if (action === 'cuddle') {
     const startedAt = window.__copyCatActions.active.startedAt;
     const duration = window.__copyCatActions.active.duration;
-    const firstShake = model.update(1 / 60, startedAt + 0.22 * duration);
-    const secondShake = model.update(1 / 60, startedAt + 0.33 * duration);
-    assert.ok(firstShake.headYaw * secondShake.headYaw < 0,
-      'cuddle should visibly move the head in both directions');
+    const stillPose = model.update(1 / 60, startedAt + 0.33 * duration);
+    assert.equal(stillPose.headYaw, 0, 'cuddle should not shake or turn the head');
+    assert.equal(stillPose.headLean.x, 0, 'cuddle should keep the head position still');
+    assert.equal(stillPose.trunk.x, 0, 'cuddle should keep the body still');
     const meowPose = model.update(1 / 60, startedAt + 0.58 * duration);
-    assert.ok(meowPose.meowMouth > 0.4, 'cuddle should open the mouth while meowing');
+    assert.ok(meowPose.meowMouth > 0.4, 'cuddle should open the mouth for the meow');
     assert.equal(playedAudio.length, 1, 'cuddle should create one cat-meow audio player');
     assert.equal(playedAudio[0].playCount, 1, 'cuddle should play exactly one meow');
     model.update(1 / 60, startedAt + 0.64 * duration);
