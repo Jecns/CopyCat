@@ -98,7 +98,12 @@ const model = {
 const renderedActions = [];
 const renderer = {
   ctx: context,
-  canvas: { width: 1128, height: 960 },
+  canvas: {
+    width: 1128,
+    height: 960,
+    style: { cursor: "" },
+    getBoundingClientRect() { return { left: 0, top: 0, width: 564, height: 480 }; },
+  },
   keyboard() {},
   draw(pose, settings, now) {
     renderedActions.push(pose.action ?? null);
@@ -108,7 +113,7 @@ const renderer = {
 
 let requestedFrames = 0;
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'frontend', 'cat-actions-v11.js'),
+  path.join(__dirname, '..', 'frontend', 'cat-actions-v13.js'),
   'utf8',
 );
 vm.runInNewContext(source, {
@@ -145,7 +150,7 @@ for (const action of ['drink', 'eat']) {
 }
 for (const action of actions) {
   window.dispatchEvent(new CustomEvent('copycat-action', { detail: action }));
-  if (action === 'drink' || action === 'eat') {
+  if (action === 'drink' || action === 'eat' || action === 'play') {
     const receiveCountBefore = model.receiveCount || 0;
     model.receive({ seq: 100 + receiveCountBefore, cursor: { x: 300, y: 180 }, keys: [], buttons: [], pulses: [], permissions: {} });
     assert.equal(model.receiveCount || 0, receiveCountBefore,
@@ -210,6 +215,42 @@ for (const action of actions) {
     const endRoll = model.update(1 / 60, startedAt + 0.8 * window.__copyCatActions.active.duration);
     assert.ok(endRoll.rollAngle > Math.PI * 1.9,
       `roll should complete a near-full rotation before recovery: angle=${endRoll.rollAngle}`);
+  }
+  if (action === 'play') {
+    const startedAt = window.__copyCatActions.active.startedAt;
+    const yarnBefore = window.__copyCatActions.yarnBall;
+    const reachPose = model.update(1 / 60, startedAt + 2100);
+    assert.equal(reachPose.headYaw, 0, 'playing with yarn must not swing the cat head');
+    assert.equal(reachPose.gaze.x, 0, 'playing with yarn must keep horizontal gaze stable');
+    assert.equal(reachPose.gaze.y, 0, 'playing with yarn must keep vertical gaze stable');
+    assert.ok(reachPose.right.x > 250 || reachPose.left.x > 209,
+      'the nearer forepaw should extend toward the yarn ball');
+
+    const pointerDown = {
+      type: 'pointerdown', button: 0, pointerId: 7, clientX: 216, clientY: 204.6,
+      cancelable: true, preventDefault() { this.prevented = true; },
+      stopImmediatePropagation() { this.stopped = true; },
+    };
+    window.dispatchEvent(pointerDown);
+    assert.equal(window.__copyCatActions.yarnBall.dragging, true,
+      'pressing the yarn ball should begin a drag');
+    const pointerMove = {
+      type: 'pointermove', pointerId: 7, clientX: 204, clientY: 189,
+      cancelable: true, preventDefault() { this.prevented = true; },
+      stopImmediatePropagation() { this.stopped = true; },
+    };
+    window.dispatchEvent(pointerMove);
+    const yarnAfter = window.__copyCatActions.yarnBall;
+    assert.ok(yarnAfter.x < yarnBefore.x && yarnAfter.y < yarnBefore.y,
+      'dragging the yarn ball should update its scene position');
+    const pointerUp = {
+      type: 'pointerup', pointerId: 7, clientX: 204, clientY: 189,
+      cancelable: true, preventDefault() { this.prevented = true; },
+      stopImmediatePropagation() { this.stopped = true; },
+    };
+    window.dispatchEvent(pointerUp);
+    assert.equal(window.__copyCatActions.yarnBall.dragging, false,
+      'releasing the mouse should release the yarn ball');
   }
   if (action === 'cuddle') {
     const startedAt = window.__copyCatActions.active.startedAt;
