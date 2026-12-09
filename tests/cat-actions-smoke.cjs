@@ -31,6 +31,24 @@ class CustomEvent {
   }
 }
 
+const playedAudio = [];
+class AudioMock {
+  constructor(url) {
+    this.src = url;
+    this.preload = "";
+    this.volume = 1;
+    this.currentTime = 0;
+    this.paused = true;
+    playedAudio.push(this);
+  }
+  pause() { this.paused = true; }
+  play() {
+    this.paused = false;
+    this.playCount = (this.playCount || 0) + 1;
+    return Promise.resolve();
+  }
+}
+
 const drawCalls = [];
 const gradient = { addColorStop() {} };
 const context = new Proxy({}, {
@@ -90,12 +108,13 @@ const renderer = {
 
 let requestedFrames = 0;
 const source = fs.readFileSync(
-  path.join(__dirname, '..', 'frontend', 'cat-actions-v10.js'),
+  path.join(__dirname, '..', 'frontend', 'cat-actions-v11.js'),
   'utf8',
 );
 vm.runInNewContext(source, {
   window,
   CustomEvent,
+  Audio: AudioMock,
   Date,
   Math,
   console,
@@ -191,6 +210,22 @@ for (const action of actions) {
     const endRoll = model.update(1 / 60, startedAt + 0.8 * window.__copyCatActions.active.duration);
     assert.ok(endRoll.rollAngle > Math.PI * 1.9,
       `roll should complete a near-full rotation before recovery: angle=${endRoll.rollAngle}`);
+  }
+  if (action === 'cuddle') {
+    const startedAt = window.__copyCatActions.active.startedAt;
+    const duration = window.__copyCatActions.active.duration;
+    const firstShake = model.update(1 / 60, startedAt + 0.22 * duration);
+    const secondShake = model.update(1 / 60, startedAt + 0.33 * duration);
+    assert.ok(firstShake.headYaw * secondShake.headYaw < 0,
+      'cuddle should visibly move the head in both directions');
+    const meowPose = model.update(1 / 60, startedAt + 0.58 * duration);
+    assert.ok(meowPose.meowMouth > 0.4, 'cuddle should open the mouth while meowing');
+    assert.equal(playedAudio.length, 1, 'cuddle should create one cat-meow audio player');
+    assert.equal(playedAudio[0].playCount, 1, 'cuddle should play exactly one meow');
+    model.update(1 / 60, startedAt + 0.64 * duration);
+    assert.equal(playedAudio[0].playCount, 1, 'cuddle must not repeat the meow in one action');
+    assert.ok(playedAudio[0].src.includes('cat-meow.ec5984ee.mp3'),
+      'cuddle should use the licensed cat recording');
   }
 }
 
