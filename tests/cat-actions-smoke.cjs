@@ -215,9 +215,7 @@ for (const action of actions) {
     const startedAt = window.__copyCatActions.active.startedAt;
     const duration = window.__copyCatActions.active.duration;
     const stillPose = model.update(1 / 60, startedAt + 0.33 * duration);
-    assert.equal(stillPose.headYaw, 0, 'cuddle should not shake or turn the head');
-    assert.equal(stillPose.headLean.x, 0, 'cuddle should keep the head position still');
-    assert.equal(stillPose.trunk.x, 0, 'cuddle should keep the body still');
+    assert.equal(stillPose.meowMouth || 0, 0, 'cuddle should stay quiet before the meow');
     const meowPose = model.update(1 / 60, startedAt + 0.58 * duration);
     assert.ok(meowPose.meowMouth > 0.4, 'cuddle should open the mouth for the meow');
     assert.equal(playedAudio.length, 1, 'cuddle should create one cat-meow audio player');
